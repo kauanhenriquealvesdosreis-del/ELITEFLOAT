@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { getSkinImage } from './images.js';
 
 const PRICE_OVERVIEW_URL = 'https://steamcommunity.com/market/priceoverview/';
 
 export interface SteamPriceOverview {
   success: boolean;
+  image?: string;
   lowest_price?: string;
   median_price?: string;
   volume?: string;
@@ -41,7 +43,8 @@ export async function getPriceOverview(params: { appid: number; currency: number
   const now = Date.now();
   const hit = cache.get(key);
   if (hit && hit.expiresAt > now) {
-    return { ...hit.data, cached: true, lowest_price_cents: parseBrlPrice(hit.data.lowest_price), median_price_cents: parseBrlPrice(hit.data.median_price) };
+    const image = await getSkinImage(p.marketHashName);
+    return { ...hit.data, image: image || hit.data.image, cached: true, lowest_price_cents: parseBrlPrice(hit.data.lowest_price), median_price_cents: parseBrlPrice(hit.data.median_price) };
   }
 
   const url = new URL(PRICE_OVERVIEW_URL);
@@ -71,5 +74,6 @@ export async function getPriceOverview(params: { appid: number; currency: number
     fetchedAt: new Date().toISOString(),
   };
   cache.set(key, { data, expiresAt: now + TTL_MS });
-  return { ...data, cached: false, lowest_price_cents: parseBrlPrice(data.lowest_price), median_price_cents: parseBrlPrice(data.median_price) };
+  const image = await getSkinImage(p.marketHashName);
+  return { ...data, image: image || undefined, cached: false, lowest_price_cents: parseBrlPrice(data.lowest_price), median_price_cents: parseBrlPrice(data.median_price) };
 }
