@@ -304,12 +304,25 @@ function helpPage(): string {
   </div></div></section>`;
 }
 function accountPage(): string {
-  return `<section class="page-hero"><div class="container"><p class="eyebrow">Conta</p><h1>Área da conta</h1><p>Esta área requer autenticação real via backend (Steam OpenID) e serviços protegidos.</p></div></section>
-  <section class="section" style="padding-top:24px"><div class="container"><div class="info-grid">
-    <div class="info-card"><h3>Entrar com Steam</h3><p>Será implementado pelo backend usando OpenID oficial. Nenhuma credencial Steam é coletada pela EliteFloat.</p><p style="margin-top:12px"><span class="badge-status"><span class="badge-dot"></span>Pendente (backend)</span></p></div>
-    <div class="info-card"><h3>Minha carteira</h3><p>Saldo disponível/pendente/reservado, histórico e saques dependem do ledger no backend. Sem dados fictícios aqui.</p></div>
-    <div class="info-card"><h3>Meus anúncios / negociações</h3><p>Serão carregados da API autenticada quando os módulos de marketplace/ordens estiverem implementados.</p></div>
-  </div></div></section>`;
+  return `<section class="page-hero"><div class="container"><p class="eyebrow">Conta</p><h1>Área da conta</h1><p>Login Steam e carteira real requerem backend completo. Abaixo há um fluxo DEMO online para testar o núcleo do servidor.</p></div></section>
+  <section class="section" style="padding-top:24px"><div class="container stack">
+    <div class="info-grid">
+      <div class="info-card"><h3>Entrar com Steam</h3><p>Será implementado pelo backend usando OpenID oficial. Nenhuma credencial Steam é coletada pela EliteFloat.</p><p style="margin-top:12px"><span class="badge-status"><span class="badge-dot"></span>Pendente (backend real)</span></p></div>
+      <div class="info-card"><h3>Minha carteira</h3><p>Saldo disponível/pendente/reservado, histórico e saques dependem do ledger no backend. Sem dados fictícios aqui.</p></div>
+      <div class="info-card"><h3>Status da conexão</h3><p id="accountApiStatus" class="small muted">Verificando...</p></div>
+    </div>
+    <div class="hero-panel" style="max-width:900px">
+      <h2>Criar anúncio (DEMO online)</h2>
+      <p class="small muted" style="margin-bottom:14px">Sem Steam/auth real: envia um anúncio demo para a API configurada (in-memory). Serve para validar o servidor online e o fluxo básico.</p>
+      <form id="listingForm" class="toolbar" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
+        <div class="field"><label for="lName">Nome</label><input id="lName" required maxlength="120" placeholder="AK-47 | Slate" /></div>
+        <div class="field"><label for="lCat">Categoria</label><select id="lCat"><option>Rifles</option><option>Pistolas</option><option>Snipers</option><option>Luvas</option><option>Facas</option><option>Outros</option></select></div>
+        <div class="field"><label for="lPrice">Preço (R$)</label><input id="lPrice" type="number" min="1" step="0.01" required placeholder="100.00" /></div>
+        <div class="field" style="display:flex;align-items:end"><button class="btn btn-primary" type="submit">Publicar demo</button></div>
+      </form>
+      <p id="listingMsg" class="small muted" aria-live="polite"></p>
+    </div>
+  </div></section>`;
 }
 
 function settingsPage(): string {
@@ -338,10 +351,29 @@ function notFoundPage(): string {
   return `<section class="section"><div class="container"><div class="empty-state"><h3>Página não encontrada</h3><p>A rota solicitada não existe.</p><p style="margin-top:16px"><a class="btn btn-secondary" href="#/">Ir para o início</a></p></div></div></section>`;
 }
 
+let eventsSource: EventSource | null = null;
+function stopEvents() { if (eventsSource) { eventsSource.close(); eventsSource = null; } }
+function startEvents() {
+  stopEvents();
+  const base = getApiBase();
+  if (!base) return;
+  try {
+    eventsSource = new EventSource(`${base}/api/events`);
+    eventsSource.addEventListener('market.intent', () => { void loadIntents(); });
+    eventsSource.addEventListener('hello', () => {
+      const msg = document.getElementById('intentMsg');
+      if (msg && !msg.textContent) msg.textContent = 'Conectado ao servidor em tempo real (SSE).';
+    });
+    eventsSource.onerror = () => {
+      const msg = document.getElementById('intentMsg');
+      if (msg) msg.textContent = 'Conexão SSE perdida (tentando reconectar...).';
+    };
+  } catch { /* ignore */ }
+}
+
 async function loadIntents(): Promise<void> {
   const base = getApiBase();
   const box = document.getElementById('intentList');
-  const msg = document.getElementById('intentMsg');
   if (!box) return;
   if (!base) { box.innerHTML = '<p class="small muted">Modo demo local: conecte uma API para ver/enviar pedidos online.</p>'; return; }
   try {
@@ -354,7 +386,6 @@ async function loadIntents(): Promise<void> {
         ${typeof it.maxPriceCents === 'number' ? ` · até ${fmtBRL(it.maxPriceCents / 100)}` : ''}
         <span class="small muted"> · ${new Date(it.createdAt).toLocaleString('pt-BR')} · ${escapeHtml(it.source)}</span>
       </div>`).join('');
-    if (msg && msg.textContent === 'Enviando...') msg.textContent = '';
   } catch (e) {
     box.innerHTML = `<p class="small muted">Não foi possível carregar pedidos: ${escapeHtml((e as Error).message)}</p>`;
   }
@@ -420,6 +451,7 @@ async function hydrateMarketplaceFromApi(): Promise<void> {
 }
 
 function render(): void {
+  stopEvents();
   const root = document.getElementById('app');
   if (!root) return;
   const { path, params } = getRoute();
@@ -518,6 +550,36 @@ function bindEvents(): void {
     }
   });
 
+  const accountApiStatus = document.getElementById('accountApiStatus');
+  if (accountApiStatus) {
+    const base = getApiBase();
+    if (!base) accountApiStatus.textContent = 'API não configurada (modo demo local). Vá em Configurações.';
+    else {
+      accountApiStatus.textContent = 'Testando API...';
+      fetch(`${base}/api/health`).then(r => r.json()).then(d => { accountApiStatus.textContent = `Conectado: ${d.service || 'API'} (${d.status})`; }).catch((e) => { accountApiStatus.textContent = `Sem conexão: ${(e as Error).message}`; });
+    }
+  }
+
+  const listingForm = document.getElementById('listingForm') as HTMLFormElement | null;
+  if (listingForm) {
+    listingForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('listingMsg');
+      const base = getApiBase();
+      if (!base) { if (msg) msg.textContent = 'Configure a API em Configurações para publicar online.'; return; }
+      const name = (document.getElementById('lName') as HTMLInputElement).value.trim();
+      const category = (document.getElementById('lCat') as HTMLSelectElement).value;
+      const price = Number((document.getElementById('lPrice') as HTMLInputElement).value);
+      if (!name || !Number.isFinite(price) || price <= 0) { if (msg) msg.textContent = 'Preencha nome e preço válidos.'; return; }
+      if (msg) msg.textContent = 'Publicando...';
+      try {
+        await apiFetch('/api/marketplace/listings', { method: 'POST', body: JSON.stringify({ name, category, priceCents: Math.round(price * 100), exterior: 'Field-Tested', floatValue: 0.15, seller: 'demo_user' }) });
+        if (msg) msg.textContent = 'Anúncio DEMO publicado no servidor em memória. Veja no Marketplace.';
+        (document.getElementById('lName') as HTMLInputElement).value = '';
+      } catch (err) { if (msg) msg.textContent = `Falha: ${(err as Error).message}`; }
+    });
+  }
+
   const intentForm = document.getElementById('intentForm') as HTMLFormElement | null;
   if (intentForm) {
     intentForm.addEventListener('submit', async (e) => {
@@ -542,6 +604,7 @@ function bindEvents(): void {
       }
     });
     loadIntents();
+    startEvents();
   }
 
   // If API is configured, try to hydrate marketplace from server.

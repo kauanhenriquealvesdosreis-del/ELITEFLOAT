@@ -14,7 +14,7 @@ export interface Listing {
 }
 
 /**
- * DEMO catalog (server-side). Not real Steam inventory, not real listings.
+ * DEMO catalog (server-side, mutable in-memory). Not real Steam inventory, not real listings.
  * Replaced by DB-backed listings when persistence/auth are implemented.
  */
 export const DEMO_LISTINGS: Listing[] = [

@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { DEMO_LISTINGS } from './catalog.js';
+import { DEMO_LISTINGS, type Listing } from './catalog.js';
 import { calculateFee } from '../wallet/fee.js';
 import { badRequest, notFound } from '../../shared/errors.js';
+import { publish } from '../realtime/events.js';
 
 export const marketplaceRouter = Router();
 
@@ -54,4 +55,29 @@ marketplaceRouter.get('/fee', (req, res) => {
   const parsed = schema.safeParse(req.query);
   if (!parsed.success) throw badRequest('Invalid query', parsed.error.flatten());
   res.json({ ...calculateFee(parsed.data.grossCents), policy: '95% seller / 5% platform', authoritative: false, note: 'Calculation endpoint for preview; authoritative fee is recorded by backend ledger at transaction time.' });
+});
+
+// DEMO ONLY: in-memory listing creation (no auth, no Steam validation). For real use, require auth + inventory ownership + DB.
+marketplaceRouter.post('/listings', (req, res) => {
+  const schema = z.object({
+    name: z.string().trim().min(3).max(120),
+    category: z.enum(['Rifles', 'Pistolas', 'Snipers', 'Luvas', 'Facas', 'Outros']),
+    exterior: z.string().trim().min(2).max(60).default('Field-Tested'),
+    floatValue: z.number().min(0).max(1).default(0.15),
+    priceCents: z.number().int().positive().max(100_000_000),
+    statTrak: z.boolean().default(false),
+    souvenir: z.boolean().default(false),
+    seller: z.string().trim().min(2).max(40).default('demo_user'),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) throw badRequest('Invalid listing', parsed.error.flatten());
+  const listing: Listing = {
+    id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    ...parsed.data,
+    status: 'ACTIVE',
+    source: 'DEMO',
+  };
+  DEMO_LISTINGS.unshift(listing);
+  publish('listing.created', { id: listing.id, name: listing.name, priceCents: listing.priceCents, category: listing.category });
+  res.status(201).json({ ok: true, persistent: false, source: 'DEMO_IN_MEMORY', item: { ...listing, fee: calculateFee(listing.priceCents) } });
 });
