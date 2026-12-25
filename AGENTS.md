@@ -48,8 +48,8 @@ ELITEFLOAT/
 ```
 
 ### Evidências
-- Frontend: **IMPLEMENTADO (scaffold demo)**. Build/typecheck PASS.
-- Backend core: **IMPLEMENTADO (scaffold)**. Endpoints: `/api`, `/api/health`, `/api/marketplace/listings`, `/api/marketplace/listings/:id`, `/api/marketplace/fee`. Dados marketplace = **DEMO**.
+- Frontend: **IMPLEMENTADO (scaffold demo)**. Build/typecheck PASS. Configuração de API em runtime via UI/localStorage (sem `.env`), com fallback demo.
+- Backend core: **IMPLEMENTADO (scaffold online)**. Endpoints: `/api`, `/api/health`, `/api/marketplace/listings`, `/api/marketplace/listings/:id`, `/api/marketplace/fee`, `/api/marketplace/intents` (demo in-memory), `/api/events` (SSE). Dados marketplace/intents = **DEMO** quando sem DB/auth real.
 - Domínio financeiro core: **IMPLEMENTADO (fundação)** `fee.ts` + `ledger.ts` com testes PASS (10/10).
 - DB/Postgres real, migrations, auth Steam real, pagamentos reais, trade real, antifraude operacional, admin real: **NÃO IMPLEMENTADOS**.
 - Docker: **IMPLEMENTADO (scaffold)** (Dockerfile + compose). Não executado/validado em runtime nesta entrega.

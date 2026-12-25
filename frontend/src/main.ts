@@ -29,6 +29,30 @@ function getRoute(): { path: string; params: URLSearchParams } {
 }
 function navigate(path: string) { location.hash = path; }
 
+type AppConfig = { apiBaseUrl: string };
+const CONFIG_KEY = 'elitefloat_config_v1';
+const DEFAULT_CONFIG: AppConfig = { apiBaseUrl: '' };
+function loadConfig(): AppConfig {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY);
+    if (!raw) return { ...DEFAULT_CONFIG };
+    const parsed = JSON.parse(raw) as Partial<AppConfig>;
+    return { apiBaseUrl: typeof parsed.apiBaseUrl === 'string' ? parsed.apiBaseUrl.trim().replace(/\/+$/, '') : '' };
+  } catch { return { ...DEFAULT_CONFIG }; }
+}
+function saveConfig(cfg: AppConfig) { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
+function getApiBase(): string { return loadConfig().apiBaseUrl; }
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const base = getApiBase();
+  if (!base) throw new Error('API não configurada');
+  const res = await fetch(`${base}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`API ${res.status}: ${text || res.statusText}`);
+  }
+  return res.json() as Promise<T>;
+}
+
 function layout(content: string, active: string): string {
   const nav = [
     { href: '#/', label: 'Início', key: 'home' },
@@ -37,7 +61,9 @@ function layout(content: string, active: string): string {
     { href: '#/como-vender', label: 'Como vender', key: 'sell' },
     { href: '#/transparencia', label: 'Transparência', key: 'transparency' },
     { href: '#/ajuda', label: 'Ajuda', key: 'help' },
+    { href: '#/configuracoes', label: 'Configurações', key: 'settings' },
   ];
+  const api = getApiBase();
   const navLinks = nav.map((n) => `<a href="${n.href}" ${active === n.key ? 'aria-current="page"' : ''}>${n.label}</a>`).join('');
   return `
   <header class="site-header">
@@ -54,8 +80,8 @@ function layout(content: string, active: string): string {
       <div class="footer-brand"><div class="brand"><span class="brand-mark">EF</span><span class="brand-name">EliteFloat</span></div><p>Marketplace independente de itens de CS2. Transparência na taxa, clareza na operação e segurança como base.</p></div>
       <div class="footer-cols">
         <div class="footer-col"><h3>Plataforma</h3><a href="#/marketplace">Marketplace</a><a href="#/como-comprar">Como comprar</a><a href="#/como-vender">Como vender</a></div>
-        <div class="footer-col"><h3>Confiança</h3><a href="#/transparencia">Transparência</a><a href="#/ajuda">Central de ajuda</a><a href="#/conta">Minha conta</a></div>
-        <div class="footer-col"><h3>Status</h3><span class="badge-status"><span class="badge-dot"></span>Backend: não conectado</span><p class="small muted" style="margin-top:10px">Frontend estático (GitHub Pages). Operações reais exigem API/infra configuradas.</p></div>
+        <div class="footer-col"><h3>Confiança</h3><a href="#/transparencia">Transparência</a><a href="#/ajuda">Central de ajuda</a><a href="#/configuracoes">Configurações</a></div>
+        <div class="footer-col"><h3>Status</h3><span class="badge-status"><span class="badge-dot ${api ? 'ok' : ''}"></span>${api ? 'API configurada' : 'API: não configurada (modo demo)'}</span><p class="small muted" style="margin-top:10px">${api ? `Endpoint: ${escapeHtml(api)}` : 'Configure a URL da API em Configurações para conectar o servidor online.'}</p></div>
       </div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} EliteFloat. Projeto em desenvolvimento.</span><span>Taxa: 5% (95% ao vendedor) — cálculo oficial no backend.</span></div>
@@ -174,6 +200,19 @@ function marketplacePage(params: URLSearchParams): string {
     </form>
     <div class="toolbar-meta"><span class="small muted">${items.length} item(ns) encontrado(s) (demonstração).</span><button class="btn btn-ghost btn-sm" id="clearFilters" type="button">Limpar filtros</button></div>
     ${items.length ? `<div class="catalog-grid">${items.map(itemCard).join('')}</div>` : `<div class="empty-state"><h3>Nenhum item encontrado</h3><p>Ajuste os filtros ou limpe a busca para ver os itens de demonstração.</p></div>`}
+
+    <div class="hero-panel" style="margin-top:24px; max-width:900px">
+      <h2>Pedido online (tempo real via API)</h2>
+      <p class="small muted" style="margin-bottom:14px">Envie um pedido de compra/venda para o servidor. Funciona quando a API está configurada em <a href="#/configuracoes">Configurações</a>. No servidor atual (scaffold) os pedidos ficam em memória (não persistentes) e são transmitidos por SSE.</p>
+      <form id="intentForm" class="toolbar" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
+        <div class="field"><label for="intentType">Tipo</label><select id="intentType" name="type"><option value="WANT_TO_BUY">Quero comprar</option><option value="WANT_TO_SELL">Quero vender</option></select></div>
+        <div class="field"><label for="intentItem">Skin/item</label><input id="intentItem" name="itemName" maxlength="120" placeholder="Ex.: AWP | Atheris" required /></div>
+        <div class="field"><label for="intentPrice">Preço máx. (R$)</label><input id="intentPrice" name="maxPrice" type="number" min="0" step="0.01" placeholder="Opcional" /></div>
+        <div class="field" style="display:flex;align-items:end"><button class="btn btn-primary" type="submit">Enviar pedido</button></div>
+      </form>
+      <p id="intentMsg" class="small muted" aria-live="polite" style="min-height:1.2em"></p>
+      <div id="intentList" class="stack" style="margin-top:10px"></div>
+    </div>
   </div></section>`;
 }
 
@@ -272,8 +311,112 @@ function accountPage(): string {
     <div class="info-card"><h3>Meus anúncios / negociações</h3><p>Serão carregados da API autenticada quando os módulos de marketplace/ordens estiverem implementados.</p></div>
   </div></div></section>`;
 }
+
+function settingsPage(): string {
+  const cfg = loadConfig();
+  return `<section class="page-hero"><div class="container"><p class="eyebrow">Configurações</p><h1>Configurações do site</h1><p>Tudo aqui fica salvo no seu navegador (localStorage). Sem .env, sem editar arquivo, sem novo deploy.</p></div></section>
+  <section class="section" style="padding-top:24px"><div class="container stack">
+    <div class="hero-panel" style="max-width:760px">
+      <h2>Servidor / API online</h2>
+      <p class="small muted" style="margin-bottom:14px">Cole a URL base do backend EliteFloat (ex.: <code>http://localhost:4000</code> ou <code>https://sua-api.exemplo.com</code>). Deixe vazio para usar modo demo local.</p>
+      <div class="field" style="margin-bottom:14px"><label for="apiBaseUrl">URL da API</label><input id="apiBaseUrl" type="url" placeholder="https://sua-api.exemplo.com" value="${escapeHtml(cfg.apiBaseUrl)}" /></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="saveSettingsBtn" type="button">Salvar</button>
+        <button class="btn btn-secondary" id="testApiBtn" type="button">Testar conexão</button>
+        <button class="btn btn-ghost" id="clearSettingsBtn" type="button">Usar modo demo</button>
+      </div>
+      <p id="settingsMsg" class="small muted" style="margin-top:14px; min-height:1.2em" aria-live="polite"></p>
+    </div>
+    <div class="info-grid">
+      <div class="info-card"><h3>Como fica online de verdade</h3><p>O frontend (GitHub Pages) é estático. Para mercado real entre usuários, hospede o <code>backend/</code> em um servidor (Docker/VPS/Render/Fly/Railway) e cole a URL aqui. O backend já expõe API + SSE.</p></div>
+      <div class="info-card"><h3>Sem .env no site</h3><p>A configuração fica no navegador e vale na hora. Você pode trocar a API sem rebuild/deploy.</p></div>
+      <div class="info-card"><h3>Segurança</h3><p>Não coloque segredos aqui. Tokens/chaves privadas ficam só no servidor. A URL da API é informação de conexão.</p></div>
+    </div>
+  </div></section>`;
+}
 function notFoundPage(): string {
   return `<section class="section"><div class="container"><div class="empty-state"><h3>Página não encontrada</h3><p>A rota solicitada não existe.</p><p style="margin-top:16px"><a class="btn btn-secondary" href="#/">Ir para o início</a></p></div></div></section>`;
+}
+
+async function loadIntents(): Promise<void> {
+  const base = getApiBase();
+  const box = document.getElementById('intentList');
+  const msg = document.getElementById('intentMsg');
+  if (!box) return;
+  if (!base) { box.innerHTML = '<p class="small muted">Modo demo local: conecte uma API para ver/enviar pedidos online.</p>'; return; }
+  try {
+    const data = await apiFetch<{ items: Array<{ id: string; type: string; itemName: string; maxPriceCents?: number; createdAt: string; source: string }> }>('/api/marketplace/intents');
+    const items = data.items || [];
+    if (!items.length) { box.innerHTML = '<p class="small muted">Nenhum pedido ainda. Envie o primeiro.</p>'; return; }
+    box.innerHTML = items.slice(0, 10).map((it) => `
+      <div class="notice" style="padding:10px 12px">
+        <strong>${it.type === 'WANT_TO_BUY' ? 'Compra' : 'Venda'}:</strong> ${escapeHtml(it.itemName)}
+        ${typeof it.maxPriceCents === 'number' ? ` · até ${fmtBRL(it.maxPriceCents / 100)}` : ''}
+        <span class="small muted"> · ${new Date(it.createdAt).toLocaleString('pt-BR')} · ${escapeHtml(it.source)}</span>
+      </div>`).join('');
+    if (msg && msg.textContent === 'Enviando...') msg.textContent = '';
+  } catch (e) {
+    box.innerHTML = `<p class="small muted">Não foi possível carregar pedidos: ${escapeHtml((e as Error).message)}</p>`;
+  }
+}
+
+async function hydrateMarketplaceFromApi(): Promise<void> {
+  const { path, params } = getRoute();
+  if (path !== '/marketplace') return;
+  const base = getApiBase();
+  if (!base) return; // demo mode
+  const meta = document.querySelector('.toolbar-meta .small');
+  if (meta) meta.textContent = 'Carregando da API...';
+  try {
+    const f = readFilters(params);
+    const qs = new URLSearchParams();
+    if (f.q) qs.set('q', f.q);
+    if (f.cat && f.cat !== 'Todos') qs.set('category', f.cat);
+    if (f.avail === 'available') qs.set('status', 'ACTIVE');
+    if (f.avail === 'unavailable') qs.set('status', 'UNAVAILABLE');
+    if (f.maxPrice) { const n = Number(f.maxPrice); if (Number.isFinite(n) && n > 0) qs.set('maxPriceCents', String(Math.round(n * 100))); }
+    const sortMap: Record<string,string> = { 'price-asc': 'price_asc', 'price-desc': 'price_desc', 'float-asc': 'float_asc', 'float-desc': 'float_desc' };
+    if (sortMap[f.sort]) qs.set('sort', sortMap[f.sort]);
+    const data = await apiFetch<{ source?: string; count?: number; items: Array<any> }>(`/api/marketplace/listings${qs.toString() ? `?${qs}` : ''}`);
+    const items: Item[] = (data.items || []).map((i: any) => ({
+      id: String(i.id),
+      name: String(i.name),
+      category: (i.category || 'Outros') as Category,
+      exterior: String(i.exterior || '') as Exterior,
+      floatValue: Number(i.floatValue || 0),
+      priceBrl: Number(i.priceCents || 0) / 100,
+      statTrak: Boolean(i.statTrak),
+      souvenir: Boolean(i.souvenir),
+      image: `https://community.cloudflare.steamstatic.com/economy/image/class/730/${encodeURIComponent(String(i.classId || ''))}/360fx360f`,
+      seller: String(i.seller || 'seller'),
+      available: i.status === 'ACTIVE',
+      note: String(i.source || 'API'),
+    }));
+    // For demo server items we don't have image URLs; keep local demo images when IDs match.
+    for (const it of items) {
+      const local = DEMO_ITEMS.find((d) => d.id === it.id);
+      if (local) it.image = local.image;
+    }
+    const container = document.querySelector('.catalog-grid') || document.querySelector('.empty-state');
+    if (container) {
+      if (items.length) {
+        const grid = document.createElement('div');
+        grid.className = 'catalog-grid';
+        grid.innerHTML = items.map(itemCard).join('');
+        container.replaceWith(grid);
+      } else {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<h3>Nenhum item encontrado</h3><p>A API respondeu, mas não há itens para os filtros atuais.</p>';
+        container.replaceWith(empty);
+      }
+    }
+    if (meta) meta.textContent = `${items.length} item(ns) da API (${escapeHtml(String(data.source || 'online'))}).`;
+    const notice = document.querySelector('.notice');
+    if (notice) notice.innerHTML = `<strong>Online (API):</strong> dados carregados de <code>${escapeHtml(base)}</code>. ${data.source === 'DEMO' ? 'O servidor ainda está servindo catálogo DEMO (sem DB real).' : ''}`;
+  } catch (e) {
+    if (meta) meta.textContent = `Falha ao carregar API (${(e as Error).message}). Mostrando demo local.`;
+  }
 }
 
 function render(): void {
@@ -291,6 +434,7 @@ function render(): void {
   else if (path === '/como-vender') { content = howToSellPage(); active = 'sell'; }
   else if (path === '/ajuda') { content = helpPage(); active = 'help'; }
   else if (path === '/conta') { content = accountPage(); active = 'account'; }
+  else if (path === '/configuracoes') { content = settingsPage(); active = 'settings'; }
   else { content = notFoundPage(); active = ''; }
 
   root.innerHTML = layout(content, active);
@@ -337,6 +481,71 @@ function bindEvents(): void {
     };
     simPrice.addEventListener('input', sync);
   }
+
+  const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+  if (saveSettingsBtn) {
+    saveSettingsBtn.addEventListener('click', () => {
+      const input = document.getElementById('apiBaseUrl') as HTMLInputElement | null;
+      const msg = document.getElementById('settingsMsg');
+      const value = (input?.value || '').trim().replace(/\/+$/, '');
+      if (value) {
+        try { const u = new URL(value); if (!['http:', 'https:'].includes(u.protocol)) throw new Error('bad'); }
+        catch { if (msg) msg.textContent = 'URL inválida. Use http(s)://...'; return; }
+      }
+      saveConfig({ apiBaseUrl: value });
+      if (msg) msg.textContent = value ? 'Salvo. O site vai usar essa API.' : 'Modo demo local ativado.';
+      render();
+    });
+  }
+  document.getElementById('clearSettingsBtn')?.addEventListener('click', () => {
+    saveConfig({ apiBaseUrl: '' });
+    const msg = document.getElementById('settingsMsg');
+    if (msg) msg.textContent = 'Modo demo local ativado.';
+    render();
+  });
+  document.getElementById('testApiBtn')?.addEventListener('click', async () => {
+    const input = document.getElementById('apiBaseUrl') as HTMLInputElement | null;
+    const msg = document.getElementById('settingsMsg');
+    const value = (input?.value || '').trim().replace(/\/+$/, '');
+    if (!value) { if (msg) msg.textContent = 'Informe uma URL para testar.'; return; }
+    if (msg) msg.textContent = 'Testando conexão...';
+    try {
+      const res = await fetch(`${value}/api/health`);
+      const data = await res.json();
+      if (msg) msg.textContent = res.ok ? `Conectado: ${data.service || 'API'} (${data.status || 'ok'})` : `Falha: HTTP ${res.status}`;
+    } catch (e) {
+      if (msg) msg.textContent = `Falha ao conectar: ${(e as Error).message}`;
+    }
+  });
+
+  const intentForm = document.getElementById('intentForm') as HTMLFormElement | null;
+  if (intentForm) {
+    intentForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('intentMsg');
+      const base = getApiBase();
+      if (!base) { if (msg) msg.textContent = 'Configure a URL da API em Configurações para enviar pedidos online.'; return; }
+      const fd = new FormData(intentForm);
+      const itemName = String(fd.get('itemName') || '').trim();
+      const type = String(fd.get('type') || 'WANT_TO_BUY');
+      const maxPrice = Number(fd.get('maxPrice'));
+      const body: any = { type, itemName };
+      if (Number.isFinite(maxPrice) && maxPrice > 0) body.maxPriceCents = Math.round(maxPrice * 100);
+      if (msg) msg.textContent = 'Enviando...';
+      try {
+        await apiFetch('/api/marketplace/intents', { method: 'POST', body: JSON.stringify(body) });
+        if (msg) msg.textContent = 'Pedido enviado ao servidor (demo in-memory).';
+        (intentForm.querySelector('#intentItem') as HTMLInputElement | null)!.value = '';
+        await loadIntents();
+      } catch (err) {
+        if (msg) msg.textContent = `Falha: ${(err as Error).message}`;
+      }
+    });
+    loadIntents();
+  }
+
+  // If API is configured, try to hydrate marketplace from server.
+  hydrateMarketplaceFromApi();
 }
 
 window.addEventListener('hashchange', render);

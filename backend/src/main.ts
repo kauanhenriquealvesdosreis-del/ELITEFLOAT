@@ -1,10 +1,12 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { config } from './shared/config.js';
+import { config, isOriginAllowed } from './shared/config.js';
 import { AppError } from './shared/errors.js';
 import { healthRouter } from './modules/health/routes.js';
 import { marketplaceRouter } from './modules/marketplace/routes.js';
+import { eventsRouter } from './modules/realtime/events.js';
+import { intentsRouter } from './modules/marketplace/intents.js';
 
 const app = express();
 
@@ -13,8 +15,8 @@ app.use(helmet());
 app.use(express.json({ limit: '100kb' }));
 app.use(cors({
   origin(origin, cb) {
-    // Allow no-origin (curl/local) and configured origins.
-    if (!origin || config.corsOrigins.includes(origin)) return cb(null, true);
+    // Allow no-origin (curl/local) and configured origins / GitHub Pages.
+    if (!origin || isOriginAllowed(origin)) return cb(null, true);
     return cb(null, false);
   },
 }));
@@ -22,15 +24,29 @@ app.use(cors({
 app.get('/api', (_req, res) => {
   res.json({
     name: 'EliteFloat API',
-    version: '0.1.0',
-    status: 'scaffold',
+    version: '0.2.0',
+    status: 'scaffold-online',
     docs: '/api/health',
-    endpoints: ['/api/health', '/api/marketplace/listings', '/api/marketplace/listings/:id', '/api/marketplace/fee?grossCents=10000'],
+    endpoints: [
+      '/api/health',
+      '/api/marketplace/listings',
+      '/api/marketplace/listings/:id',
+      '/api/marketplace/fee?grossCents=10000',
+      '/api/marketplace/intents',
+      '/api/events (SSE)',
+      '/api/events/status',
+    ],
+    notes: [
+      'Marketplace/intents are DEMO in-memory unless DB/auth are implemented.',
+      'Configure CORS_ORIGIN / CORS_ALLOW_GITHUB_PAGES for your frontend origin.',
+    ],
   });
 });
 
 app.use('/api', healthRouter);
+app.use('/api', eventsRouter);
 app.use('/api/marketplace', marketplaceRouter);
+app.use('/api/marketplace', intentsRouter);
 
 app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
 
