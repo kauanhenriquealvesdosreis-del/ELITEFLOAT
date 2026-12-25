@@ -80,7 +80,8 @@ Marketplace CS2 com Steam login/inventário, anúncios, compra/venda, carteira/l
 ## 7. Integrações externas (status)
 | Integração | Status | Bloqueio |
 |---|---|---|
-| Steam OpenID | PENDENTE | backend+validação+return URL real |
+| Steam OpenID | IMPLEMENTADO (backend) | verificação server-to-server + sessão demo in-memory; produção exige DB/secret store |
+| Steam market priceoverview | IMPLEMENTADO (backend) | proxy público sem chave, cache 5 min; rate limit Steam |
 | Steam inventory/Web API | PENDENTE | chave/limites/privacidade; CS2 730 |
 | Steam Trade Offers | PENDENTE | credencial/mecanismo autorizado |
 | Pagamentos | PENDENTE | provedor/credenciais |
@@ -111,7 +112,7 @@ cd backend && npm run dev   # http://localhost:4000/api/health
 - F2 Documentação: CONCLUÍDA (este arquivo).
 - F3 Fundação: PARCIAL (frontend+backend scaffold+docker files; DB/auth real pendentes).
 - F4 Marketplace: PARCIAL (UI demo + API demo read-only).
-- F5 Steam: PENDENTE.
+- F5 Steam: PARCIAL (OpenID + priceoverview implementados; inventário/trade pendentes).
 - F6 Financeiro real: PARCIAL (cálculo/ledger fundação + testes; sem DB/pagamentos/saques reais).
 - F7 Segurança/antifraude: PARCIAL (helmet/cors/validação/env; RBAC/MFA/antifraude/auditoria pendentes).
 - F8 Infra: PARCIAL (compose/dockerfile; sem deploy/backup validado).

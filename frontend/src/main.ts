@@ -8,16 +8,7 @@ interface Item {
 }
 
 /** DADOS DE DEMONSTRAÇÃO (local). Não são inventário/preço/negociação reais nem integração Steam. */
-const DEMO_ITEMS: Item[] = [
-  { id: 'demo-ak-01', name: 'AK-47 | Slate', category: 'Rifles', exterior: 'Field-Tested', floatValue: 0.183421, priceBrl: 42.9, statTrak: false, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/weapon_ak47_ak47_professional_light_png.png', seller: 'demo_seller_a', available: true, note: 'Imagem de referência pública; item de demonstração.' },
-  { id: 'demo-awp-01', name: 'AWP | Atheris', category: 'Snipers', exterior: 'Minimal Wear', floatValue: 0.091233, priceBrl: 68.5, statTrak: true, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/weapon_awp_cu_awp_viper_light_png.png', seller: 'demo_seller_b', available: true, note: 'Imagem de referência pública; item de demonstração.' },
-  { id: 'demo-usp-01', name: 'USP-S | Printstream', category: 'Pistolas', exterior: 'Minimal Wear', floatValue: 0.124501, priceBrl: 289.0, statTrak: false, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/weapon_usp_silencer_cu_usp_printstream_light_png.png', seller: 'demo_seller_a', available: true, note: 'Imagem de referência pública; item de demonstração.' },
-  { id: 'demo-m4-01', name: 'M4A1-S | Cyrex', category: 'Rifles', exterior: 'Factory New', floatValue: 0.031102, priceBrl: 175.0, statTrak: false, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/weapon_m4a1_silencer_cu_m4a1s_cyrex_light_png.png', seller: 'demo_seller_c', available: true, note: 'Imagem de referência pública; item de demonstração.' },
-  { id: 'demo-glove-01', name: 'Sport Gloves | Nocts', category: 'Luvas', exterior: 'Field-Tested', floatValue: 0.267891, priceBrl: 1240.0, statTrak: false, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/sporty_gloves_sporty_jaguar_light_png.png', seller: 'demo_seller_b', available: false, note: 'Imagem de referência pública; item de demonstração (indisponível).' },
-  { id: 'demo-deagle-01', name: 'Desert Eagle | Trigger Discipline', category: 'Pistolas', exterior: 'Minimal Wear', floatValue: 0.112204, priceBrl: 19.9, statTrak: true, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/weapon_deagle_aa_trigger_discipline_light_png.png', seller: 'demo_seller_c', available: true, note: 'Imagem de referência pública; item de demonstração.' },
-  { id: 'demo-knife-01', name: '★ Navaja Knife | Doppler', category: 'Facas', exterior: 'Factory New', floatValue: 0.009842, priceBrl: 980.0, statTrak: false, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/weapon_knife_gypsy_jackknife_am_ruby_marbleized_light_png.png', seller: 'demo_seller_a', available: true, note: 'Imagem de referência pública; item de demonstração.' },
-  { id: 'demo-mp9-01', name: 'MP9 | Hydra', category: 'Outros', exterior: 'Well-Worn', floatValue: 0.401122, priceBrl: 34.0, statTrak: false, souvenir: false, image: 'https://raw.githubusercontent.com/steamdatabase/gametracking-csgo/108f1682bf7eebd0ca4e6e5f0e7f6f1f2f8e6d4e/csgo/pak01_dir/resource/flash/econ/default_generated/weapon_mp9_cu_mp9_hydra_light_png.png', seller: 'demo_seller_c', available: true, note: 'Imagem de referência pública; item de demonstração.' },
-];
+const DEMO_ITEMS: Item[] = [];
 const CATEGORIES: Array<'Todos' | Category> = ['Todos', 'Rifles', 'Pistolas', 'Snipers', 'Luvas', 'Facas', 'Outros'];
 const fmtBRL = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtFloat = (n: number) => n.toFixed(6);
@@ -41,7 +32,15 @@ function loadConfig(): AppConfig {
   } catch { return { ...DEFAULT_CONFIG }; }
 }
 function saveConfig(cfg: AppConfig) { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
-function getApiBase(): string { return loadConfig().apiBaseUrl; }
+function getApiBase(): string {
+  const cfg = loadConfig().apiBaseUrl;
+  if (cfg) return cfg;
+  // Dev convenience: when running locally, default to the local backend.
+  if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    return 'http://localhost:4000';
+  }
+  return '';
+}
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase();
   if (!base) throw new Error('API não configurada');
@@ -89,13 +88,16 @@ function layout(content: string, active: string): string {
 }
 
 function itemCard(item: Item): string {
+  const steamUrl = item.seller === 'Steam Market' ? `https://steamcommunity.com/market/listings/730/${encodeURIComponent(item.name)}` : `#/item/${encodeURIComponent(item.id)}`;
+  const target = item.seller === 'Steam Market' ? ' target="_blank" rel="noopener noreferrer"' : '';
   return `<article class="card">
-    <a href="#/item/${encodeURIComponent(item.id)}" aria-label="Ver ${escapeHtml(item.name)}">
-      <div class="card-media"><span class="card-badge">${escapeHtml(item.category)}</span><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" /></div>
+    <a href="${steamUrl}"${target} aria-label="Ver ${escapeHtml(item.name)}">
+      <div class="card-media"><span class="card-badge">${escapeHtml(item.category)}</span>${item.seller === 'Steam Market' ? '<span class="card-badge" style="left:auto;right:12px;background:#171a21;color:#fff">Steam</span>' : ''}<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" /></div>
     </a>
     <div class="card-body">
-      <div class="card-type">${escapeHtml(item.exterior)}</div>
-      <a href="#/item/${encodeURIComponent(item.id)}"><h3 class="card-title">${escapeHtml(item.name)}</h3></a>
+      <div class="card-type">${escapeHtml(item.exterior)}${item.seller === 'Steam Market' ? ' · Steam Market' : ''}</div>
+      <a href="${steamUrl}"${target}><h3 class="card-title">${escapeHtml(item.name)}</h3></a>
+      ${item.seller === 'Steam Market' ? `<p class="small muted" style="margin:0">${escapeHtml(item.note)}</p>` : ''}
       <div class="card-meta">
         <span class="pill">Float ${fmtFloat(item.floatValue)}</span>
         ${item.statTrak ? '<span class="pill">StatTrak</span>' : ''}
@@ -104,14 +106,13 @@ function itemCard(item: Item): string {
       </div>
       <div class="card-footer">
         <div><div class="price">${fmtBRL(item.priceBrl)}</div><div class="price-sub">Vendedor recebe ${fmtBRL(item.priceBrl * 0.95)} (95%)</div></div>
-        <a class="btn btn-secondary btn-sm" href="#/item/${encodeURIComponent(item.id)}">Detalhes</a>
+        <a class="btn btn-secondary btn-sm" href="${item.seller === 'Steam Market' ? `https://steamcommunity.com/market/listings/730/${encodeURIComponent(item.name)}` : `#/item/${encodeURIComponent(item.id)}`}" ${item.seller === 'Steam Market' ? 'target="_blank" rel="noopener noreferrer"' : ''}>Detalhes</a>
       </div>
     </div>
   </article>`;
 }
 
 function homePage(): string {
-  const featured = DEMO_ITEMS.filter((i) => i.available).slice(0, 4);
   return `
   <section class="hero"><div class="container hero-grid">
     <div>
@@ -134,13 +135,13 @@ function homePage(): string {
   </div></section>
   <section class="section"><div class="container"><div class="stats-grid">
     <div class="stat-card"><span class="stat-label">Taxa da plataforma</span><div class="stat-value">5%</div><div class="stat-meta">95% destinado ao vendedor</div></div>
-    <div class="stat-card"><span class="stat-label">Integração Steam</span><div class="stat-value">Pendente</div><div class="stat-meta">OpenID/inventário/trade via backend</div></div>
+    <div class="stat-card"><span class="stat-label">Steam OpenID</span><div class="stat-value">Disponível</div><div class="stat-meta">Login real via backend (sem senha coletada)</div></div>
     <div class="stat-card"><span class="stat-label">Pagamentos</span><div class="stat-value">Pendente</div><div class="stat-meta">Provider configurável (webhook verificado)</div></div>
     <div class="stat-card"><span class="stat-label">Frontend</span><div class="stat-value">Estático</div><div class="stat-meta">Publicável no GitHub Pages</div></div>
   </div></div></section>
   <section class="section" style="padding-top:0"><div class="container">
-    <div class="section-header"><div><p class="eyebrow">Demonstração</p><h2>Itens em destaque</h2><p>Exemplos visuais para validar layout e fluxo. Não são anúncios reais.</p></div><a class="btn btn-secondary" href="#/marketplace">Ver todos</a></div>
-    <div class="catalog-grid">${featured.map(itemCard).join('')}</div>
+    <div class="section-header"><div><p class="eyebrow">Steam Market</p><h2>Skins em destaque</h2><p>Preços reais do Steam Community Market (priceoverview, sem chave). Atualizados a cada 5 min.</p></div><a class="btn btn-secondary" href="#/marketplace">Ver todos</a></div>
+    <div id="homeSkins" class="catalog-grid"><p class="small muted">Carregando skins reais da Steam...</p></div>
   </div></section>
   <section class="section" style="padding-top:0"><div class="container">
     <div class="section-header"><div><p class="eyebrow">Como funciona</p><h2>Fluxo simples, regras explícitas.</h2><p>O frontend mostra o fluxo; a validação real pertence ao backend.</p></div></div>
@@ -156,31 +157,13 @@ interface Filters { q: string; cat: string; sort: string; avail: string; maxPric
 function readFilters(params: URLSearchParams): Filters {
   return { q: (params.get('q') || '').trim(), cat: params.get('cat') || 'Todos', sort: params.get('sort') || 'relevance', avail: params.get('avail') || 'all', maxPrice: params.get('max') || '' };
 }
-function applyFilters(items: Item[], f: Filters): Item[] {
-  let out = [...items];
-  if (f.q) { const q = f.q.toLowerCase(); out = out.filter((i) => `${i.name} ${i.category} ${i.exterior} ${i.seller}`.toLowerCase().includes(q)); }
-  if (f.cat && f.cat !== 'Todos') out = out.filter((i) => i.category === f.cat);
-  if (f.avail === 'available') out = out.filter((i) => i.available);
-  if (f.avail === 'unavailable') out = out.filter((i) => !i.available);
-  const max = Number(f.maxPrice);
-  if (f.maxPrice && Number.isFinite(max) && max > 0) out = out.filter((i) => i.priceBrl <= max);
-  switch (f.sort) {
-    case 'price-asc': out.sort((a, b) => a.priceBrl - b.priceBrl); break;
-    case 'price-desc': out.sort((a, b) => b.priceBrl - a.priceBrl); break;
-    case 'float-asc': out.sort((a, b) => a.floatValue - b.floatValue); break;
-    case 'float-desc': out.sort((a, b) => b.floatValue - a.floatValue); break;
-  }
-  return out;
-}
-
 function marketplacePage(params: URLSearchParams): string {
   const f = readFilters(params);
-  const items = applyFilters(DEMO_ITEMS, f);
   const options = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}" ${f.cat === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
   return `
   <section class="page-hero"><div class="container"><p class="eyebrow">Marketplace</p><h1>Catálogo de skins</h1><p>Filtros e busca funcionam localmente sobre dados de demonstração. Anúncios reais só existirão quando a API + Steam + pagamentos estiverem integrados.</p></div></section>
   <section class="section" style="padding-top:24px"><div class="container">
-    <div class="notice" style="margin-bottom:20px"><strong>Dados de demonstração:</strong> nenhum item abaixo é anúncio real, não há cobrança, não há trade Steam e não há saldo. Objetivo: validar UI/fluxo.</div>
+    <div class="notice" style="margin-bottom:20px"><strong>Somente skins reais:</strong> preços do Steam Community Market (priceoverview). Compra/trade reais requerem login Steam, backend e pagamentos.</div>
     <form id="filterForm" class="toolbar" aria-label="Filtros do catálogo">
       <div class="field"><label for="q">Buscar</label><input id="q" name="q" type="search" placeholder="Nome, categoria..." value="${escapeHtml(f.q)}" /></div>
       <div class="field"><label for="cat">Categoria</label><select id="cat" name="cat">${options}</select></div>
@@ -198,8 +181,8 @@ function marketplacePage(params: URLSearchParams): string {
       </select></div>
       <div class="field"><label for="max">Preço máx. (R$)</label><input id="max" name="max" type="number" min="0" step="1" placeholder="Ex.: 200" value="${escapeHtml(f.maxPrice)}" /></div>
     </form>
-    <div class="toolbar-meta"><span class="small muted">${items.length} item(ns) encontrado(s) (demonstração).</span><button class="btn btn-ghost btn-sm" id="clearFilters" type="button">Limpar filtros</button></div>
-    ${items.length ? `<div class="catalog-grid">${items.map(itemCard).join('')}</div>` : `<div class="empty-state"><h3>Nenhum item encontrado</h3><p>Ajuste os filtros ou limpe a busca para ver os itens de demonstração.</p></div>`}
+    <div class="toolbar-meta"><span class="small muted">Carregando skins reais da Steam...</span><button class="btn btn-ghost btn-sm" id="clearFilters" type="button">Limpar filtros</button></div>
+    <div class="catalog-grid"><p class="small muted">Carregando...</p></div>
 
     <div class="hero-panel" style="margin-top:24px; max-width:900px">
       <h2>Preços ao vivo (Steam Market)</h2>
@@ -209,7 +192,7 @@ function marketplacePage(params: URLSearchParams): string {
 
     <div class="hero-panel" style="margin-top:24px; max-width:900px">
       <h2>Pedido online (tempo real via API)</h2>
-      <p class="small muted" style="margin-bottom:14px">Envie um pedido de compra/venda para o servidor. Funciona quando a API está configurada em <a href="#/configuracoes">Configurações</a>. No servidor atual (scaffold) os pedidos ficam em memória (não persistentes) e são transmitidos por SSE.</p>
+      <p class="small muted" style="margin-bottom:14px">Envie um pedido de compra/venda para o servidor. Funciona quando a API está configurada em <a href="#/configuracoes">Configurações</a>. No servidor atual (scaffold) os pedidos ficam em memória (não persistentes) e são transmitidos por SSE. <strong>Requer login Steam</strong> para operações reais.</p>
       <form id="intentForm" class="toolbar" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
         <div class="field"><label for="intentType">Tipo</label><select id="intentType" name="type"><option value="WANT_TO_BUY">Quero comprar</option><option value="WANT_TO_SELL">Quero vender</option></select></div>
         <div class="field"><label for="intentItem">Skin/item</label><input id="intentItem" name="itemName" maxlength="120" placeholder="Ex.: AWP | Atheris" required /></div>
@@ -300,13 +283,13 @@ function howToSellPage(): string {
     <div class="info-card"><div class="step-num">1</div><h3>Conecte sua Steam</h3><p>Autenticação via OpenID oficial. O backend valida a identidade e associa o SteamID à sua conta.</p></div>
     <div class="info-card"><div class="step-num">2</div><h3>Selecione o item</h3><p>O inventário é consultado/sincronizado pelo backend. Só itens elegíveis e validados podem ser anunciados.</p></div>
     <div class="info-card"><div class="step-num">3</div><h3>Receba 95%</h3><p>Após pagamento confirmado e entrega verificada, o valor líquido é creditado conforme regras do ledger.</p></div>
-  </div><div class="notice" style="margin-top:20px"><strong>Status atual:</strong> login Steam, inventário, anúncio real e carteira <strong>PENDENTES</strong> (backend/credenciais não configurados).</div></div></section>`;
+  </div><div class="notice" style="margin-top:20px"><strong>Status atual:</strong> login Steam (OpenID) <strong>disponível</strong>; inventário real, anúncio real e carteira <strong>PENDENTES</strong> (requerem DB/credenciais).</div></div></section>`;
 }
 function helpPage(): string {
   return `<section class="page-hero"><div class="container"><p class="eyebrow">Central de ajuda</p><h1>Ajuda e status do projeto</h1><p>Informações objetivas sobre o que já existe e o que depende de integração.</p></div></section>
   <section class="section" style="padding-top:24px"><div class="container"><div class="info-grid">
     <div class="info-card"><h3>O que já funciona</h3><p>Frontend estático responsivo, navegação, catálogo de demonstração com busca/filtros/ordenação e cálculo estimado de taxa 95/5.</p></div>
-    <div class="info-card"><h3>O que ainda não funciona</h3><p>Login Steam real, inventário real, anúncios reais, pagamentos, carteira/ledger em produção, trade offers e painel administrativo operacional.</p></div>
+    <div class="info-card"><h3>O que ainda não funciona</h3><p>Inventário real, anúncios reais, pagamentos, carteira/ledger em produção, trade offers e painel administrativo operacional. (Login Steam via OpenID já disponível.)</p></div>
     <div class="info-card"><h3>Por quê?</h3><p>Essas operações exigem backend, banco, segredos e integrações externas (Steam/provedor de pagamento) configurados com segurança.</p></div>
   </div></div></section>`;
 }
@@ -323,14 +306,8 @@ function accountPage(): string {
       <div class="info-card"><h3>Status da conexão</h3><p id="accountApiStatus" class="small muted">Verificando...</p></div>
     </div>
     <div class="hero-panel" style="max-width:900px">
-      <h2>Criar anúncio (DEMO online)</h2>
-      <p class="small muted" style="margin-bottom:14px">Sem Steam/auth real: envia um anúncio demo para a API configurada (in-memory). Serve para validar o servidor online e o fluxo básico.</p>
-      <form id="listingForm" class="toolbar" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
-        <div class="field"><label for="lName">Nome</label><input id="lName" required maxlength="120" placeholder="AK-47 | Slate" /></div>
-        <div class="field"><label for="lCat">Categoria</label><select id="lCat"><option>Rifles</option><option>Pistolas</option><option>Snipers</option><option>Luvas</option><option>Facas</option><option>Outros</option></select></div>
-        <div class="field"><label for="lPrice">Preço (R$)</label><input id="lPrice" type="number" min="1" step="0.01" required placeholder="100.00" /></div>
-        <div class="field" style="display:flex;align-items:end"><button class="btn btn-primary" type="submit">Publicar demo</button></div>
-      </form>
+      <h2>Criar anúncio</h2>
+      <p class="small muted" style="margin-bottom:14px">Anúncios reais requerem login Steam, inventário validado e backend com DB (pendente). Skins reais do Steam Market são exibidas no Marketplace.</p>
       <p id="listingMsg" class="small muted" aria-live="polite"></p>
     </div>
   </div></section>`;
@@ -382,21 +359,65 @@ function startEvents() {
   } catch { /* ignore */ }
 }
 
-async function loadSteamFeatured(): Promise<void> {
+function steamCategoryFromName(name: string): Category {
+  const n = name.toLowerCase();
+  if (n.includes('glove')) return 'Luvas';
+  if (n.includes('knife') || n.includes('★')) return 'Facas';
+  if (n.includes('awp') || n.includes('ssg') || n.includes('scout')) return 'Snipers';
+  if (n.includes('glock') || n.includes('usp') || n.includes('deagle') || n.includes('p250') || n.includes('tec-9') || n.includes('five-seven') || n.includes('cz75') || n.includes('dual berettas') || n.includes('r8')) return 'Pistolas';
+  if (n.includes('mp9') || n.includes('mp7') || n.includes('mp5') || n.includes('ump') || n.includes('p90') || n.includes('pp-bizon') || n.includes('mac-10')) return 'Outros';
+  return 'Rifles';
+}
+function steamExteriorFromName(name: string): Exterior {
+  const m = name.match(/\(([^)]+)\)\s*$/);
+  const v = m ? m[1] : '';
+  const opts: Exterior[] = ['Factory New', 'Minimal Wear', 'Field-Tested', 'Well-Worn', 'Battle-Scarred'];
+  return (opts.find((o) => o === v) || 'Field-Tested') as Exterior;
+}
+
+async function loadSteamCatalog(): Promise<void> {
   const box = document.getElementById('steamFeatured');
-  if (!box) return;
   const base = getApiBase();
-  if (!base) { box.innerHTML = '<p class="small muted">Configure a API em Configurações para carregar preços reais da Steam.</p>'; return; }
-  box.innerHTML = '<p class="small muted">Consultando Steam market (pode levar alguns segundos no primeiro carregamento)...</p>';
+  if (!base) {
+    if (box) box.innerHTML = '<p class="small muted">Configure a API em Configurações para carregar preços reais da Steam.</p>';
+    return;
+  }
+  if (box) box.innerHTML = '<p class="small muted">Consultando Steam market (pode levar alguns segundos no primeiro carregamento)...</p>';
   try {
     const d = await apiFetch<{ items: Array<any> }>('/api/steam/featured?appid=730&currency=7');
-    const items = d.items || [];
-    if (!items.length) { box.innerHTML = '<p class="small muted">Sem dados retornados.</p>'; return; }
-    box.innerHTML = `<div class="table-wrap"><table aria-label="Preços Steam"><thead><tr><th>Item</th><th>Menor preço</th><th>Mediano</th><th>Volume 24h</th></tr></thead><tbody>
-      ${items.map((it: any) => `<tr><td>${escapeHtml(String(it.market_hash_name || ''))}</td><td>${escapeHtml(String(it.lowest_price || (it.success ? '—' : 'erro')))}</td><td>${escapeHtml(String(it.median_price || '—'))}</td><td>${escapeHtml(String(it.volume || '—'))}</td></tr>`).join('')}
+    const raw = d.items || [];
+    if (!raw.length) { if (box) box.innerHTML = '<p class="small muted">Sem dados retornados.</p>'; return; }
+    const items: Item[] = raw.filter((it: any) => it.success).map((it: any, idx: number) => ({
+      id: `steam-${idx}-${String(it.market_hash_name)}`,
+      name: String(it.market_hash_name),
+      category: steamCategoryFromName(String(it.market_hash_name)),
+      exterior: steamExteriorFromName(String(it.market_hash_name)),
+      floatValue: 0,
+      priceBrl: Number(it.lowest_price_cents || 0) / 100,
+      statTrak: String(it.market_hash_name).toLowerCase().includes('stattrak'),
+      souvenir: String(it.market_hash_name).toLowerCase().includes('souvenir'),
+      image: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="270"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#171a21"/><stop offset="1" stop-color="#2a475e"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="40%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="15" font-weight="700">' + String(it.market_hash_name).replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</text><text x="50%" y="62%" dominant-baseline="middle" text-anchor="middle" fill="#b8c0cc" font-family="sans-serif" font-size="12">Steam Market · ' + String(it.lowest_price || '') + '</text></svg>'),
+      seller: 'Steam Market',
+      available: true,
+      note: `Menor: ${it.lowest_price || '—'} · Mediano: ${it.median_price || '—'} · Volume 24h: ${it.volume || '—'}${it.cached ? ' (cache)' : ''}`,
+    }));
+    // Replace catalog grid with real Steam skins.
+    const container = document.querySelector('.catalog-grid');
+    if (container && items.length) {
+      const grid = document.createElement('div');
+      grid.className = 'catalog-grid';
+      grid.innerHTML = items.map(itemCard).join('');
+      container.replaceWith(grid);
+    }
+    const meta = document.querySelector('.toolbar-meta .small');
+    if (meta) meta.textContent = `${items.length} skin(s) com preço real da Steam (priceoverview, sem chave).`;
+    const notice = document.querySelector('.notice');
+    if (notice) notice.innerHTML = '<strong>Online (Steam Market):</strong> preços reais carregados de <code>steamcommunity.com/market/priceoverview</code> via backend (cache 5 min).';
+    if (box) box.innerHTML = `<div class="table-wrap"><table aria-label="Preços Steam"><thead><tr><th>Item</th><th>Menor preço</th><th>Mediano</th><th>Volume 24h</th></tr></thead><tbody>
+      ${raw.map((it: any) => `<tr><td>${escapeHtml(String(it.market_hash_name || ''))}</td><td>${escapeHtml(String(it.lowest_price || (it.success ? '—' : 'erro')))}</td><td>${escapeHtml(String(it.median_price || '—'))}</td><td>${escapeHtml(String(it.volume || '—'))}</td></tr>`).join('')}
     </tbody></table></div><p class="small muted" style="margin-top:8px">Fonte: Steam Community Market (priceoverview). Cache no backend para respeitar rate limit.</p>`;
   } catch (e) {
-    box.innerHTML = `<p class="small muted">Falha ao carregar preços da Steam: ${escapeHtml((e as Error).message)}</p>`;
+    if (box) box.innerHTML = `<p class="small muted">Falha ao carregar preços da Steam: ${escapeHtml((e as Error).message)}</p>`;
   }
 }
 
@@ -452,11 +473,6 @@ async function hydrateMarketplaceFromApi(): Promise<void> {
       available: i.status === 'ACTIVE',
       note: String(i.source || 'API'),
     }));
-    // For demo server items we don't have image URLs; keep local demo images when IDs match.
-    for (const it of items) {
-      const local = DEMO_ITEMS.find((d) => d.id === it.id);
-      if (local) it.image = local.image;
-    }
     const container = document.querySelector('.catalog-grid') || document.querySelector('.empty-state');
     if (container) {
       if (items.length) {
@@ -476,6 +492,36 @@ async function hydrateMarketplaceFromApi(): Promise<void> {
     if (notice) notice.innerHTML = `<strong>Online (API):</strong> dados carregados de <code>${escapeHtml(base)}</code>. ${data.source === 'DEMO' ? 'O servidor ainda está servindo catálogo DEMO (sem DB real).' : ''}`;
   } catch (e) {
     if (meta) meta.textContent = `Falha ao carregar API (${(e as Error).message}). Mostrando demo local.`;
+  }
+}
+
+async function loadHomeSkins(): Promise<void> {
+  const box = document.getElementById('homeSkins');
+  if (!box) return;
+  const base = getApiBase();
+  if (!base) { box.innerHTML = '<p class="small muted">Configure a API em Configurações para carregar skins reais da Steam.</p>'; return; }
+  box.innerHTML = '<p class="small muted">Carregando skins reais da Steam...</p>';
+  try {
+    const d = await apiFetch<{ items: Array<any> }>('/api/steam/featured?appid=730&currency=7');
+    const raw = (d.items || []).filter((it: any) => it.success).slice(0, 4);
+    if (!raw.length) { box.innerHTML = '<p class="small muted">Sem dados retornados.</p>'; return; }
+    const items: Item[] = raw.map((it: any, idx: number) => ({
+      id: `steam-${idx}-${String(it.market_hash_name)}`,
+      name: String(it.market_hash_name),
+      category: steamCategoryFromName(String(it.market_hash_name)),
+      exterior: steamExteriorFromName(String(it.market_hash_name)),
+      floatValue: 0,
+      priceBrl: Number(it.lowest_price_cents || 0) / 100,
+      statTrak: String(it.market_hash_name).toLowerCase().includes('stattrak'),
+      souvenir: String(it.market_hash_name).toLowerCase().includes('souvenir'),
+      image: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="270"><rect width="100%" height="100%" fill="#f0f0ee"/><text x="50%" y="45%" dominant-baseline="middle" text-anchor="middle" fill="#111" font-family="sans-serif" font-size="13" font-weight="600">' + String(it.market_hash_name).replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</text><text x="50%" y="62%" dominant-baseline="middle" text-anchor="middle" fill="#7a7f85" font-family="sans-serif" font-size="11">Steam Market</text></svg>'),
+      seller: 'Steam Market',
+      available: true,
+      note: `Menor: ${it.lowest_price || '—'} · Mediano: ${it.median_price || '—'} · Volume 24h: ${it.volume || '—'}`,
+    }));
+    box.innerHTML = items.map(itemCard).join('');
+  } catch (e) {
+    box.innerHTML = `<p class="small muted">Falha: ${escapeHtml((e as Error).message)}</p>`;
   }
 }
 
@@ -526,9 +572,20 @@ function bindEvents(): void {
   }
   document.getElementById('clearFilters')?.addEventListener('click', () => navigate('/marketplace'));
 
-  document.getElementById('demoBuyBtn')?.addEventListener('click', () => {
+  document.getElementById('demoBuyBtn')?.addEventListener('click', async () => {
     const msg = document.getElementById('demoBuyMsg');
-    if (msg) msg.textContent = 'Demonstração: nenhuma transação foi criada. Compra real requer backend, pagamento verificado e integração Steam.';
+    const base = getApiBase();
+    if (base) {
+      try {
+        const me = await apiFetch<{ authenticated: boolean }>('/api/auth/me');
+        if (!me.authenticated) {
+          if (msg) msg.textContent = 'Faça login com Steam em Conta para comprar. Redirecionando...';
+          setTimeout(() => { location.hash = '#/conta'; }, 900);
+          return;
+        }
+      } catch { /* ignore, continue demo */ }
+    }
+    if (msg) msg.textContent = 'Demonstração: nenhuma transação real foi criada. Compra real requer backend, pagamento verificado e integração Steam.';
   });
 
   const loadSteamPriceBtn = document.getElementById('loadSteamPriceBtn') as HTMLButtonElement | null;
@@ -630,28 +687,10 @@ function bindEvents(): void {
     catch (e) { if (msg) msg.textContent = `Falha ao sair: ${(e as Error).message}`; }
   });
 
-  const listingForm = document.getElementById('listingForm') as HTMLFormElement | null;
-  if (listingForm) {
-    listingForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById('listingMsg');
-      const base = getApiBase();
-      if (!base) { if (msg) msg.textContent = 'Configure a API em Configurações para publicar online.'; return; }
-      const name = (document.getElementById('lName') as HTMLInputElement).value.trim();
-      const category = (document.getElementById('lCat') as HTMLSelectElement).value;
-      const price = Number((document.getElementById('lPrice') as HTMLInputElement).value);
-      if (!name || !Number.isFinite(price) || price <= 0) { if (msg) msg.textContent = 'Preencha nome e preço válidos.'; return; }
-      if (msg) msg.textContent = 'Publicando...';
-      try {
-        await apiFetch('/api/marketplace/listings', { method: 'POST', body: JSON.stringify({ name, category, priceCents: Math.round(price * 100), exterior: 'Field-Tested', floatValue: 0.15, seller: 'demo_user' }) });
-        if (msg) msg.textContent = 'Anúncio DEMO publicado no servidor em memória. Veja no Marketplace.';
-        (document.getElementById('lName') as HTMLInputElement).value = '';
-      } catch (err) { if (msg) msg.textContent = `Falha: ${(err as Error).message}`; }
-    });
-  }
-
   const steamFeatured = document.getElementById('steamFeatured');
-  if (steamFeatured) { void loadSteamFeatured(); }
+  if (steamFeatured) { void loadSteamCatalog(); }
+  const homeSkins = document.getElementById('homeSkins');
+  if (homeSkins) { void loadHomeSkins(); }
 
   const intentForm = document.getElementById('intentForm') as HTMLFormElement | null;
   if (intentForm) {
@@ -660,6 +699,10 @@ function bindEvents(): void {
       const msg = document.getElementById('intentMsg');
       const base = getApiBase();
       if (!base) { if (msg) msg.textContent = 'Configure a URL da API em Configurações para enviar pedidos online.'; return; }
+      try {
+        const me = await apiFetch<{ authenticated: boolean }>('/api/auth/me');
+        if (!me.authenticated) { if (msg) msg.textContent = 'Faça login com Steam em Conta antes de enviar pedidos.'; return; }
+      } catch { /* allow demo */ }
       const fd = new FormData(intentForm);
       const itemName = String(fd.get('itemName') || '').trim();
       const type = String(fd.get('type') || 'WANT_TO_BUY');
