@@ -45,7 +45,7 @@ function getApiBase(): string { return loadConfig().apiBaseUrl; }
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase();
   if (!base) throw new Error('API não configurada');
-  const res = await fetch(`${base}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
+  const res = await fetch(`${base}${path}`, { credentials: 'include', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`API ${res.status}: ${text || res.statusText}`);
@@ -202,6 +202,12 @@ function marketplacePage(params: URLSearchParams): string {
     ${items.length ? `<div class="catalog-grid">${items.map(itemCard).join('')}</div>` : `<div class="empty-state"><h3>Nenhum item encontrado</h3><p>Ajuste os filtros ou limpe a busca para ver os itens de demonstração.</p></div>`}
 
     <div class="hero-panel" style="margin-top:24px; max-width:900px">
+      <h2>Preços ao vivo (Steam Market)</h2>
+      <p class="small muted" style="margin-bottom:14px">Fonte: <code>steamcommunity.com/market/priceoverview</code> (público, sem chave). Carregado via backend com cache.</p>
+      <div id="steamFeatured" class="stack"><p class="small muted">Carregando...</p></div>
+    </div>
+
+    <div class="hero-panel" style="margin-top:24px; max-width:900px">
       <h2>Pedido online (tempo real via API)</h2>
       <p class="small muted" style="margin-bottom:14px">Envie um pedido de compra/venda para o servidor. Funciona quando a API está configurada em <a href="#/configuracoes">Configurações</a>. No servidor atual (scaffold) os pedidos ficam em memória (não persistentes) e são transmitidos por SSE.</p>
       <form id="intentForm" class="toolbar" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
@@ -241,9 +247,10 @@ function itemPage(id: string): string {
           <dt>Vendedor</dt><dd>${escapeHtml(item.seller)} (demo)</dd>
           <dt>Disponibilidade</dt><dd>${item.available ? 'Disponível (demo)' : 'Indisponível (demo)'}</dd>
         </dl>
-        <div class="notice"><strong>Ação bloqueada (sem backend):</strong> compra, reserva, pagamento, trade Steam e liberação de saldo exigem API autenticada e integrações configuradas. Este botão não executa transação real.</div>
+        <div class="notice"><strong>Preço Steam (real):</strong> <span id="steamPriceBox">Clique para carregar via API (priceoverview, sem chave).</span></div>
         <div class="detail-actions">
           <button class="btn btn-primary" id="demoBuyBtn" type="button">Comprar (demonstração)</button>
+          <button class="btn btn-secondary" id="loadSteamPriceBtn" type="button" data-hash="${escapeHtml(item.name)}">Carregar preço Steam</button>
           <a class="btn btn-secondary" href="#/transparencia">Ver política de taxa</a>
         </div>
         <p id="demoBuyMsg" class="small muted" style="margin-top:14px; min-height:1.2em" aria-live="polite"></p>
@@ -304,10 +311,14 @@ function helpPage(): string {
   </div></div></section>`;
 }
 function accountPage(): string {
-  return `<section class="page-hero"><div class="container"><p class="eyebrow">Conta</p><h1>Área da conta</h1><p>Login Steam e carteira real requerem backend completo. Abaixo há um fluxo DEMO online para testar o núcleo do servidor.</p></div></section>
+  const base = getApiBase();
+  const loginHref = base ? `${base}/api/auth/steam` : '#/configuracoes';
+  return `<section class="page-hero"><div class="container"><p class="eyebrow">Conta</p><h1>Área da conta</h1><p>Login Steam usa OpenID oficial (backend). Carteira/negociação real ainda dependem de módulos pendentes.</p></div></section>
   <section class="section" style="padding-top:24px"><div class="container stack">
     <div class="info-grid">
-      <div class="info-card"><h3>Entrar com Steam</h3><p>Será implementado pelo backend usando OpenID oficial. Nenhuma credencial Steam é coletada pela EliteFloat.</p><p style="margin-top:12px"><span class="badge-status"><span class="badge-dot"></span>Pendente (backend real)</span></p></div>
+      <div class="info-card"><h3>Entrar com Steam</h3><p>OpenID oficial da Steam (sem senha/Steam Guard coletados pela EliteFloat). Requer API configurada.</p>
+        <p style="margin-top:12px"><a class="btn btn-primary btn-sm" href="${escapeHtml(loginHref)}">Entrar com Steam</a> <button class="btn btn-secondary btn-sm" id="logoutBtn" type="button">Sair</button></p>
+        <p id="authMe" class="small muted" style="margin-top:10px">Verificando sessão...</p></div>
       <div class="info-card"><h3>Minha carteira</h3><p>Saldo disponível/pendente/reservado, histórico e saques dependem do ledger no backend. Sem dados fictícios aqui.</p></div>
       <div class="info-card"><h3>Status da conexão</h3><p id="accountApiStatus" class="small muted">Verificando...</p></div>
     </div>
@@ -369,6 +380,24 @@ function startEvents() {
       if (msg) msg.textContent = 'Conexão SSE perdida (tentando reconectar...).';
     };
   } catch { /* ignore */ }
+}
+
+async function loadSteamFeatured(): Promise<void> {
+  const box = document.getElementById('steamFeatured');
+  if (!box) return;
+  const base = getApiBase();
+  if (!base) { box.innerHTML = '<p class="small muted">Configure a API em Configurações para carregar preços reais da Steam.</p>'; return; }
+  box.innerHTML = '<p class="small muted">Consultando Steam market (pode levar alguns segundos no primeiro carregamento)...</p>';
+  try {
+    const d = await apiFetch<{ items: Array<any> }>('/api/steam/featured?appid=730&currency=7');
+    const items = d.items || [];
+    if (!items.length) { box.innerHTML = '<p class="small muted">Sem dados retornados.</p>'; return; }
+    box.innerHTML = `<div class="table-wrap"><table aria-label="Preços Steam"><thead><tr><th>Item</th><th>Menor preço</th><th>Mediano</th><th>Volume 24h</th></tr></thead><tbody>
+      ${items.map((it: any) => `<tr><td>${escapeHtml(String(it.market_hash_name || ''))}</td><td>${escapeHtml(String(it.lowest_price || (it.success ? '—' : 'erro')))}</td><td>${escapeHtml(String(it.median_price || '—'))}</td><td>${escapeHtml(String(it.volume || '—'))}</td></tr>`).join('')}
+    </tbody></table></div><p class="small muted" style="margin-top:8px">Fonte: Steam Community Market (priceoverview). Cache no backend para respeitar rate limit.</p>`;
+  } catch (e) {
+    box.innerHTML = `<p class="small muted">Falha ao carregar preços da Steam: ${escapeHtml((e as Error).message)}</p>`;
+  }
 }
 
 async function loadIntents(): Promise<void> {
@@ -502,6 +531,31 @@ function bindEvents(): void {
     if (msg) msg.textContent = 'Demonstração: nenhuma transação foi criada. Compra real requer backend, pagamento verificado e integração Steam.';
   });
 
+  const loadSteamPriceBtn = document.getElementById('loadSteamPriceBtn') as HTMLButtonElement | null;
+  const loadSteamPrice = async () => {
+    const box = document.getElementById('steamPriceBox');
+    const base = getApiBase();
+    const hash = loadSteamPriceBtn?.dataset.hash || '';
+    if (!box) return;
+    if (!base) { box.textContent = 'Configure a API em Configurações para consultar o Steam Market.'; return; }
+    if (!hash) { box.textContent = 'Nome do item indisponível.'; return; }
+    box.textContent = 'Consultando Steam market priceoverview...';
+    try {
+      const d = await apiFetch<any>(`/api/steam/priceoverview?appid=730&currency=7&market_hash_name=${encodeURIComponent(hash)}`);
+      if (d?.success) {
+        const parts = [d.lowest_price ? `menor: ${d.lowest_price}` : null, d.median_price ? `mediano: ${d.median_price}` : null, d.volume ? `volume 24h: ${d.volume}` : null].filter(Boolean);
+        box.textContent = parts.length ? parts.join(' · ') + (d.cached ? ' (cache)' : '') : 'Steam respondeu sem preço para este item.';
+      } else {
+        box.textContent = 'Steam não retornou preço para este item (success=false).';
+      }
+    } catch (e) {
+      box.textContent = `Falha ao consultar Steam: ${(e as Error).message}`;
+    }
+  };
+  loadSteamPriceBtn?.addEventListener('click', () => { void loadSteamPrice(); });
+  // Auto-load on item page when API configured
+  if (loadSteamPriceBtn && getApiBase()) { void loadSteamPrice(); }
+
   const simPrice = document.getElementById('simPrice') as HTMLInputElement | null;
   if (simPrice) {
     const sync = () => {
@@ -560,6 +614,22 @@ function bindEvents(): void {
     }
   }
 
+  const authMe = document.getElementById('authMe');
+  if (authMe) {
+    const base = getApiBase();
+    if (!base) authMe.textContent = 'Configure a API para usar login Steam.';
+    else {
+      apiFetch<{ authenticated: boolean; user?: { steamId64: string; profileUrl: string } }>('/api/auth/me')
+        .then((d) => { authMe.innerHTML = d.authenticated && d.user ? `Logado (SteamID64): <code>${escapeHtml(d.user.steamId64)}</code> · <a href="${escapeHtml(d.user.profileUrl)}" target="_blank" rel="noopener noreferrer">Perfil Steam</a>` : 'Não autenticado.'; })
+        .catch((e) => { authMe.textContent = `Sessão não verificada: ${(e as Error).message}`; });
+    }
+  }
+  document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+    const msg = document.getElementById('authMe');
+    try { await apiFetch('/api/auth/logout', { method: 'POST' }); if (msg) msg.textContent = 'Sessão encerrada.'; }
+    catch (e) { if (msg) msg.textContent = `Falha ao sair: ${(e as Error).message}`; }
+  });
+
   const listingForm = document.getElementById('listingForm') as HTMLFormElement | null;
   if (listingForm) {
     listingForm.addEventListener('submit', async (e) => {
@@ -579,6 +649,9 @@ function bindEvents(): void {
       } catch (err) { if (msg) msg.textContent = `Falha: ${(err as Error).message}`; }
     });
   }
+
+  const steamFeatured = document.getElementById('steamFeatured');
+  if (steamFeatured) { void loadSteamFeatured(); }
 
   const intentForm = document.getElementById('intentForm') as HTMLFormElement | null;
   if (intentForm) {

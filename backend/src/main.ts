@@ -7,6 +7,8 @@ import { healthRouter } from './modules/health/routes.js';
 import { marketplaceRouter } from './modules/marketplace/routes.js';
 import { eventsRouter } from './modules/realtime/events.js';
 import { intentsRouter } from './modules/marketplace/intents.js';
+import { steamRouter } from './modules/steam/routes.js';
+import { authRouter } from './modules/auth/routes.js';
 
 const app = express();
 
@@ -19,12 +21,13 @@ app.use(cors({
     if (!origin || isOriginAllowed(origin)) return cb(null, true);
     return cb(null, false);
   },
+  credentials: true,
 }));
 
 app.get('/api', (_req, res) => {
   res.json({
     name: 'EliteFloat API',
-    version: '0.2.0',
+    version: '0.3.0',
     status: 'scaffold-online',
     docs: '/api/health',
     endpoints: [
@@ -33,18 +36,26 @@ app.get('/api', (_req, res) => {
       '/api/marketplace/listings/:id',
       '/api/marketplace/fee?grossCents=10000',
       '/api/marketplace/intents',
+      '/api/steam/priceoverview?appid=730&currency=7&market_hash_name=...',
+      '/api/auth/steam',
+      '/api/auth/steam/callback',
+      '/api/auth/me',
+      '/api/auth/logout',
       '/api/events (SSE)',
       '/api/events/status',
     ],
     notes: [
+      'Steam priceoverview proxy is public (no key) with cache; subject to Steam rate limits/CORS on client side (use backend).',
+      'Steam OpenID login is implemented (real verification). Session is DEMO in-memory (use DB for production).',
       'Marketplace/intents are DEMO in-memory unless DB/auth are implemented.',
-      'Configure CORS_ORIGIN / CORS_ALLOW_GITHUB_PAGES for your frontend origin.',
     ],
   });
 });
 
 app.use('/api', healthRouter);
 app.use('/api', eventsRouter);
+app.use('/api', authRouter);
+app.use('/api/steam', steamRouter);
 app.use('/api/marketplace', marketplaceRouter);
 app.use('/api/marketplace', intentsRouter);
 
